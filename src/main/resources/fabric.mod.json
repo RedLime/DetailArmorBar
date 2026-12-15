@@ -32,9 +32,9 @@
     "detailab.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.11.6",
-    "fabric": "*",
-    "minecraft": ">=1.21 <1.22-",
-    "java": ">=17"
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "minecraft": "~26.4",
+    "java": ">=25"
   }
 }

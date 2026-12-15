@@ -1,9 +1,9 @@
 package com.redlimerl.detailab.api.render;
 
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
+import net.minecraft.resources.Identifier;
 
 public class ArmorBarRenderManager extends BarRenderManager {
 

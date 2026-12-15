@@ -1,15 +1,13 @@
 package com.redlimerl.detailab.mixins;
 
 import java.util.Collection;
-
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-
-@Mixin(EntityAttributeInstance.class)
+@Mixin(AttributeInstance.class)
 public interface EntityAttributeInstanceInvoker {
-	@Invoker("getModifiersByOperation")
-	public Collection<EntityAttributeModifier> invokeGetModifiersByOperation(EntityAttributeModifier.Operation operation);
+	@Invoker("getModifiersOrEmpty")
+	public Collection<AttributeModifier> invokeGetModifiersByOperation(AttributeModifier.Operation operation);
 }
