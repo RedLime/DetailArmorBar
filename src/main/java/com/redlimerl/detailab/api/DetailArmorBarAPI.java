@@ -1,11 +1,9 @@
 package com.redlimerl.detailab.api;
 
 import com.redlimerl.detailab.api.render.CustomArmorBar;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.Item;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.world.item.Item;
 
 public class DetailArmorBarAPI {
     public static ArmorBarBuilder customArmorBarBuilder() {
@@ -15,10 +13,10 @@ public class DetailArmorBarAPI {
         return new ItemBarBuilder();
     }
 
-    static HashMap<ArmorItem, CustomArmorBar> armorList = new HashMap<>();
+    static HashMap<Item, CustomArmorBar> armorList = new HashMap<>();
     static HashMap<Item, CustomArmorBar> itemList = new HashMap<>();
 
-    public static Map<ArmorItem, CustomArmorBar> getArmorBarList() {
+    public static Map<Item, CustomArmorBar> getArmorBarList() {
         return armorList;
     }
     public static Map<Item, CustomArmorBar> getItemBarList() {

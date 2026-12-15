@@ -1,34 +1,34 @@
 package com.redlimerl.detailab.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.datafixers.util.Pair;
 import com.redlimerl.detailab.DetailArmorBar;
 import com.redlimerl.detailab.api.DetailArmorBarAPI;
 import com.redlimerl.detailab.api.render.CustomArmorBar;
 import com.redlimerl.detailab.config.ConfigEnumType.Animation;
 import com.redlimerl.detailab.config.ConfigEnumType.ProtectionEffect;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.InGameHud;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttributeModifiersComponent;
-import net.minecraft.component.type.EquippableComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Pair;
-import net.minecraft.util.math.MathHelper;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.equipment.Equippable;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
-import java.util.*;
+import java.util.Map;
+import java.util.Stack;
 
 import static com.redlimerl.detailab.DetailArmorBar.GUI_ARMOR_BAR;
 import static com.redlimerl.detailab.DetailArmorBar.getConfig;
@@ -66,8 +66,8 @@ public class ArmorBarRenderer {
             long time = DetailArmorBar.getTicks();
             if (time % (speed*4L) < (speed*2L)) alpha = 0;
             else if (time % (speed*2L) < speed)
-                alpha = Math.round(MathHelper.lerp((time % speed) / (speed - 1f), 0f, 0.65f) * 255);
-            else alpha = Math.round(MathHelper.lerp((time % speed) / (speed - 1f), 0.65f, 0f) * 255);
+                alpha = Math.round(Mth.lerp((time % speed) / (speed - 1f), 0f, 0.65f) * 255);
+            else alpha = Math.round(Mth.lerp((time % speed) / (speed - 1f), 0.65f, 0f) * 255);
         } else alpha = 0;
 
         if (g > 0) return new Color(153, 255, 255, alpha);
@@ -88,8 +88,8 @@ public class ArmorBarRenderer {
         int alpha;
         if (time % (speed*4L) >= (speed*2L)) alpha = 0;
         else if (time % (speed*2L) < speed)
-            alpha = Math.round(MathHelper.lerp((time % speed) / (speed - 1f), 0f, 0.65f) * 255);
-        else alpha = Math.round(MathHelper.lerp((time % speed) / (speed - 1f), 0.65f, 0f) * 255);
+            alpha = Math.round(Mth.lerp((time % speed) / (speed - 1f), 0f, 0.65f) * 255);
+        else alpha = Math.round(Mth.lerp((time % speed) / (speed - 1f), 0.65f, 0f) * 255);
 
         return new Color(255, 25, 25, alpha);
     }
@@ -99,17 +99,17 @@ public class ArmorBarRenderer {
         if (getConfig().getOptions().effectThorn == Animation.STATIC) return Color.WHITE;
         if (time > 19) return Color.WHITE;
 
-        int cc = Math.round(MathHelper.lerp((time % 20) / 19f, 0f, 1f)*255);
+        int cc = Math.round(Mth.lerp((time % 20) / 19f, 0f, 1f)*255);
         return new Color(255, cc, cc);
     }
 
-    private static Map<RegistryKey<Enchantment>, LevelData> getEnchantments(Iterable<ItemStack> equipment) {
-        HashMap<RegistryKey<Enchantment>, LevelData> result = new HashMap<>();
+    private static Map<ResourceKey<Enchantment>, LevelData> getEnchantments(Iterable<ItemStack> equipment) {
+        HashMap<ResourceKey<Enchantment>, LevelData> result = new HashMap<>();
 
         for (ItemStack itemStack : equipment) {
             if (!itemStack.isEmpty()) {
-                EnchantmentHelper.getEnchantments(itemStack).getEnchantmentEntries().forEach(enchantment -> {
-                    RegistryKey<Enchantment> enchantType = enchantment.getKey().getKey().orElse(null);
+                EnchantmentHelper.getEnchantmentsForCrafting(itemStack).entrySet().forEach(enchantment -> {
+                    ResourceKey<Enchantment> enchantType = enchantment.getKey().unwrapKey().orElse(null);
                     LevelData enchantData = result.getOrDefault(enchantType, new LevelData(0, 0));
                     enchantData.count++;
                     enchantData.level += enchantment.getIntValue();
@@ -122,31 +122,31 @@ public class ArmorBarRenderer {
         return result;
     }
 
-    private static LevelData getEnchantLevel(Iterable<ItemStack> equipment, RegistryKey<Enchantment> type) {
+    private static LevelData getEnchantLevel(Iterable<ItemStack> equipment, ResourceKey<Enchantment> type) {
         return getEnchantments(equipment).getOrDefault(type, new LevelData(0, 0));
     }
 
     private int getLowDurabilityItem(Iterable<Pair<EquipmentSlot, ItemStack>> equipment) {
         var count = 0;
         for (Pair<EquipmentSlot, ItemStack> pair : equipment) {
-            ItemStack itemStack = pair.getRight();
-            EquipmentSlot slot = pair.getLeft();
+            ItemStack itemStack = pair.getSecond();
+            EquipmentSlot slot = pair.getFirst();
             if (!itemStack.isEmpty()) {
-                if (itemStack.getMaxDamage() != 0 && ((itemStack.getDamage() * 100f) / (itemStack.getMaxDamage() * 100f)) >= 0.92f) {
-                    count += itemStack.getItem() instanceof ArmorItem ? getDefense(itemStack, slot) : 2;
+                if (itemStack.getMaxDamage() != 0 && ((itemStack.getDamageValue() * 100f) / (itemStack.getMaxDamage() * 100f)) >= 0.92f) {
+                    count += isArmor(itemStack, slot) ? getDefense(itemStack, slot) : 2;
                 }
             }
         }
         return count;
     }
 
-    private static List<Pair<ItemStack, CustomArmorBar>> getArmorPoints(PlayerEntity player) {
+    private static List<Pair<ItemStack, CustomArmorBar>> getArmorPoints(Player player) {
         ArrayList<Pair<ItemStack, CustomArmorBar>> armorItem = new ArrayList<>();
         Stack<Pair<EquipmentSlot, ItemStack>> equipment = new Stack<>();
 
         for (EquipmentSlot equipmentSlot : EquipmentSlot.VALUES) {
-            ItemStack itemStack = player.getEquippedStack(equipmentSlot);
-            EquippableComponent equippableComponent = itemStack.get(DataComponentTypes.EQUIPPABLE);
+            ItemStack itemStack = player.getItemBySlot(equipmentSlot);
+            Equippable equippableComponent = itemStack.get(DataComponents.EQUIPPABLE);
             if (equippableComponent != null && equippableComponent.slot() == equipmentSlot) {
                 if (getConfig().getOptions().toggleInverseSlot) {
                     equipment.push(new Pair<>(equipmentSlot, itemStack));
@@ -156,7 +156,7 @@ public class ArmorBarRenderer {
             }
         }
 
-        EntityAttributeInstance attribute = player.getAttributeInstance(EntityAttributes.ARMOR);
+        AttributeInstance attribute = player.getAttribute(Attributes.ARMOR);
         if (attribute != null) {
         	double d = attribute.getBaseValue();
         	for (int i = 0; i < d; i++) {
@@ -165,13 +165,13 @@ public class ArmorBarRenderer {
         }
 
         for (Pair<EquipmentSlot, ItemStack> pair : equipment) {
-            ItemStack itemStack = pair.getRight();
-            EquipmentSlot slot = pair.getLeft();
+            ItemStack itemStack = pair.getSecond();
+            EquipmentSlot slot = pair.getFirst();
             if (!itemStack.isEmpty()) {
-                if (itemStack.getItem() instanceof ArmorItem armor) {
+                if (isArmor(itemStack, slot)) {
                     CustomArmorBar barData;
                     if (getConfig().getOptions().toggleArmorTypes) {
-                        barData = DetailArmorBarAPI.getArmorBarList().getOrDefault(armor, CustomArmorBar.DEFAULT);
+                        barData = DetailArmorBarAPI.getArmorBarList().getOrDefault(itemStack.getItem(), CustomArmorBar.DEFAULT);
                     }
 //                    else if (getConfig().getOptions().toggleNetherites) {
 //                        barData = DetailArmorBarAPI.getArmorBarList().getOrDefault(armor, CustomArmorBar.DEFAULT);
@@ -197,8 +197,8 @@ public class ArmorBarRenderer {
 
         if (getConfig().getOptions().toggleItemBar && getConfig().getOptions().toggleSortSpecialItem) {
             for (Pair<EquipmentSlot, ItemStack> pair : equipment) {
-                ItemStack itemStack = pair.getRight();
-                if (!itemStack.isEmpty() && !(itemStack.getItem() instanceof ArmorItem) && DetailArmorBarAPI.getItemBarList().containsKey(itemStack.getItem())) {
+                ItemStack itemStack = pair.getSecond();
+                if (!itemStack.isEmpty() && !isArmor(itemStack, pair.getFirst()) && DetailArmorBarAPI.getItemBarList().containsKey(itemStack.getItem())) {
                     if (armorItem.size() % 2 == 1)
                         armorItem.add(new Pair<>(ItemStack.EMPTY, CustomArmorBar.EMPTY));
 
@@ -211,11 +211,32 @@ public class ArmorBarRenderer {
         return armorItem;
     }
 
+    // Armor items no longer have their own class. An item counts as armor when it gives armor points in the slot it is worn in.
+    private static boolean isArmor(ItemStack itemStack, EquipmentSlot slot) {
+        ItemAttributeModifiers modifier = itemStack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        for (ItemAttributeModifiers.Entry entry : modifier.modifiers()) {
+            if (entry.slot().test(slot) && entry.attribute().equals(Attributes.ARMOR)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<ItemStack> getArmorSlots(Player player) {
+        List<ItemStack> armor = new ArrayList<>();
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+                armor.add(player.getItemBySlot(slot));
+            }
+        }
+        return armor;
+    }
+
     private static int getDefense(ItemStack itemStack, EquipmentSlot slot) {
-        AttributeModifiersComponent modifier = itemStack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
-        for (AttributeModifiersComponent.Entry entry : modifier.modifiers()) {
-            if (entry.slot().matches(slot) && entry.attribute().equals(EntityAttributes.ARMOR)) {
-                return (int) entry.modifier().value();
+        ItemAttributeModifiers modifier = itemStack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        for (ItemAttributeModifiers.Entry entry : modifier.modifiers()) {
+            if (entry.slot().test(slot) && entry.attribute().equals(Attributes.ARMOR)) {
+                return (int) entry.modifier().amount();
             }
         }
         return 0;
@@ -223,33 +244,30 @@ public class ArmorBarRenderer {
 
 
 
-    private final MinecraftClient client = MinecraftClient.getInstance();
-    private final InGameHud hud = client.inGameHud;
+    private final Minecraft client = Minecraft.getInstance();
+    private final Hud hud = client.gui.hud;
 
-    public void render(DrawContext context, PlayerEntity player) {
-        var generic = getEnchantLevel(player.getArmorItems(), Enchantments.PROTECTION);
-        var projectile = getEnchantLevel(player.getArmorItems(), Enchantments.PROJECTILE_PROTECTION);
-        var explosive = getEnchantLevel(player.getArmorItems(), Enchantments.BLAST_PROTECTION);
-        var fire = getEnchantLevel(player.getArmorItems(), Enchantments.FIRE_PROTECTION);
+    public void render(GuiGraphicsExtractor context, Player player) {
+        var generic = getEnchantLevel(getArmorSlots(player), Enchantments.PROTECTION);
+        var projectile = getEnchantLevel(getArmorSlots(player), Enchantments.PROJECTILE_PROTECTION);
+        var explosive = getEnchantLevel(getArmorSlots(player), Enchantments.BLAST_PROTECTION);
+        var fire = getEnchantLevel(getArmorSlots(player), Enchantments.FIRE_PROTECTION);
         var protectArr = new int[] { generic.level + generic.count, projectile.level, explosive.level, fire.level, 0 };
         var armorPoints = getArmorPoints(player);
-        var thorns = getEnchantLevel(player.getArmorItems(), Enchantments.THORNS);
+        var thorns = getEnchantLevel(getArmorSlots(player), Enchantments.THORNS);
 
-        var playerHealth = MathHelper.ceil(player.getHealth());
+        var playerHealth = Mth.ceil(player.getHealth());
         var totalArmorPoint = armorPoints.size();
         var totalEnchants = Arrays.stream(protectArr).sum();
-        var maxHealth = Math.max(player.getAttributeValue(EntityAttributes.MAX_HEALTH), playerHealth);
-        var absorptionHealth = MathHelper.ceil(player.getAbsorptionAmount());
-        var healthRow = getConfig().getOptions().toggleCompatibleHeartMod ? 1 : MathHelper.ceil((maxHealth + absorptionHealth) / 20.0f);
-        var screenWidth = client.getWindow().getScaledWidth() / 2 - 91;
-        var screenHeight = client.getWindow().getScaledHeight() - 39;
+        var maxHealth = Math.max(player.getAttributeValue(Attributes.MAX_HEALTH), playerHealth);
+        var absorptionHealth = Mth.ceil(player.getAbsorptionAmount());
+        var healthRow = getConfig().getOptions().toggleCompatibleHeartMod ? 1 : Mth.ceil((maxHealth + absorptionHealth) / 20.0f);
+        var screenWidth = client.getWindow().getGuiScaledWidth() / 2 - 91;
+        var screenHeight = client.getWindow().getGuiScaledHeight() - 39;
         var yPos = screenHeight - (healthRow - 1) * Math.max(10 - (healthRow - 2), 3) - 10;
 
         int stackCount = (totalArmorPoint - 1) / 20;
         int stackRow = stackCount * 20;
-
-        RenderSystem.enableBlend();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX);
 
         //Default
         if (totalArmorPoint > 0) {
@@ -260,17 +278,17 @@ public class ArmorBarRenderer {
                 if (count * 2 + 1 + stackRow < totalArmorPoint) {
                     Pair<ItemStack, CustomArmorBar> am1 = armorPoints.get(count * 2 + stackRow);
                     Pair<ItemStack, CustomArmorBar> am2 = armorPoints.get(count * 2 + 1 + stackRow);
-                    if (am1.getRight() == am2.getRight()) {
-                        am1.getRight().draw(am1.getLeft(), context, xPos, yPos, false, false);
+                    if (am1.getSecond() == am2.getSecond()) {
+                        am1.getSecond().draw(am1.getFirst(), context, xPos, yPos, false, false);
                     } else {
-                        am2.getRight().draw(am2.getLeft(), context, xPos, yPos, true, true);
-                        am1.getRight().draw(am1.getLeft(), context, xPos, yPos, true, false);
+                        am2.getSecond().draw(am2.getFirst(), context, xPos, yPos, true, true);
+                        am1.getSecond().draw(am1.getFirst(), context, xPos, yPos, true, false);
                     }
                 }
                 if (count * 2 + 1 + stackRow == totalArmorPoint) {
                     CustomArmorBar.EMPTY.draw(ItemStack.EMPTY, context, xPos, yPos, false, false);
                     Pair<ItemStack, CustomArmorBar> am = armorPoints.get(count * 2 + stackRow);
-                    am.getRight().draw(am.getLeft(), context, xPos, yPos, true, false);
+                    am.getSecond().draw(am.getFirst(), context, xPos, yPos, true, false);
                 }
                 if (count * 2 + 1 + stackRow > totalArmorPoint) {
                     CustomArmorBar.EMPTY.draw(ItemStack.EMPTY, context, xPos, yPos, false, false);
@@ -289,8 +307,8 @@ public class ArmorBarRenderer {
             List<Pair<EquipmentSlot, ItemStack>> equipment = new ArrayList<>();
 
             for (EquipmentSlot equipmentSlot : EquipmentSlot.VALUES) {
-                ItemStack itemStack = player.getEquippedStack(equipmentSlot);
-                EquippableComponent equippableComponent = itemStack.get(DataComponentTypes.EQUIPPABLE);
+                ItemStack itemStack = player.getItemBySlot(equipmentSlot);
+                Equippable equippableComponent = itemStack.get(DataComponents.EQUIPPABLE);
                 if (equippableComponent != null && equippableComponent.slot() == equipmentSlot) {
                     equipment.add(new Pair<>(equipmentSlot, itemStack));
                 }
@@ -310,15 +328,15 @@ public class ArmorBarRenderer {
                         Pair<ItemStack, CustomArmorBar> am = armorPoints.get((halfArmors - count) * 2 + stackRow);
                         if (armorPreset == (halfArmors - count) * 2 + 1) {
                             if (count == 0) {
-                                am.getRight().drawOutLine(am.getLeft(), context, xPos, yPos, true, false, lowDurColor);
+                                am.getSecond().drawOutLine(am.getFirst(), context, xPos, yPos, true, false, lowDurColor);
                                 lowDur--;
                             }
                         } else {
                             if (lowDur == 1) {
-                                am.getRight().drawOutLine(am.getLeft(), context, xPos, yPos, true, true, lowDurColor);
+                                am.getSecond().drawOutLine(am.getFirst(), context, xPos, yPos, true, true, lowDurColor);
                                 lowDur = 0;
                             } else {
-                                am.getRight().drawOutLine(am.getLeft(), context, xPos, yPos, false, false, lowDurColor);
+                                am.getSecond().drawOutLine(am.getFirst(), context, xPos, yPos, false, false, lowDurColor);
                                 lowDur -= 2;
                             }
                         }
@@ -342,14 +360,12 @@ public class ArmorBarRenderer {
                                 CustomArmorBar.DEFAULT.drawOutLine(ItemStack.EMPTY, context, xPos, yPos, false, false, Color.WHITE);
                         } else {
                             Pair<ItemStack, CustomArmorBar> am = armorPoints.get(count * 2 + stackRow);
-                            am.getRight().drawOutLine(am.getLeft(), context, xPos, yPos, false, false, Color.WHITE);
+                            am.getSecond().drawOutLine(am.getFirst(), context, xPos, yPos, false, false, Color.WHITE);
                         }
                     }
                 }
             }
         }
-
-        RenderSystem.setShaderTexture(0, GUI_ARMOR_BAR);
 
         //Armor Enchantments
         if (getConfig().getOptions().toggleEnchants && totalEnchants > 0 && totalArmorPoint > 0) {
@@ -399,15 +415,12 @@ public class ArmorBarRenderer {
                 }
             }
         }
-
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
-    private void drawEnchantTexture(DrawContext context, int x, int y, Color color, int half) {
+    private void drawEnchantTexture(GuiGraphicsExtractor context, int x, int y, Color color, int half) {
         int u = 0;
         int v = 0;
-        var t = (hud.getTicks()/3) % 36;
+        var t = (hud.getGuiTicks()/3) % 36;
 
         if (getConfig().getOptions().effectType == ProtectionEffect.AURA) {
             if (t < 12) {

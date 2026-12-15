@@ -1,13 +1,11 @@
 package com.redlimerl.detailab.api.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.redlimerl.detailab.DetailArmorBar;
 import com.redlimerl.detailab.render.InGameDrawer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.ItemStack;
-
 import java.awt.*;
 import java.util.function.Function;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.item.ItemStack;
 
 public class CustomArmorBar {
 
@@ -32,11 +30,9 @@ public class CustomArmorBar {
         this.predicate = predicate;
     }
 
-    public void draw(ItemStack itemStack, DrawContext context, int xPos, int yPos, boolean isHalf, boolean isMirror) {
+    public void draw(ItemStack itemStack, GuiGraphicsExtractor context, int xPos, int yPos, boolean isHalf, boolean isMirror) {
         BarRenderManager renderInfo = predicate.apply(itemStack);
         if (renderInfo.isShown()) return;
-
-        RenderSystem.setShaderTexture(0, renderInfo.getTexture());
 
         if (isHalf) {
             InGameDrawer.drawTexture(renderInfo.getTexture(), context, xPos, yPos, renderInfo.getTextureOffsetHalf().x, renderInfo.getTextureOffsetHalf().y,
@@ -47,11 +43,9 @@ public class CustomArmorBar {
         }
     }
 
-    public void drawOutLine(ItemStack itemStack, DrawContext context, int xPos, int yPos, boolean isHalf, boolean isMirror, Color color) {
+    public void drawOutLine(ItemStack itemStack, GuiGraphicsExtractor context, int xPos, int yPos, boolean isHalf, boolean isMirror, Color color) {
         BarRenderManager renderInfo = predicate.apply(itemStack);
         if (renderInfo.isShown()) return;
-
-        RenderSystem.setShaderTexture(0, renderInfo.getTexture());
 
         TextureOffset offset = isHalf ? renderInfo.getTextureOffsetOutlineHalf() : renderInfo.getTextureOffsetOutline();
 

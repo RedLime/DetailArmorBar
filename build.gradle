@@ -1,49 +1,60 @@
 plugins {
-    id 'fabric-loom' version "1.8-SNAPSHOT"
+    id 'net.fabricmc.fabric-loom' version "${loomVersion}"
     id 'maven-publish'
 }
 
-sourceCompatibility = JavaVersion.VERSION_21
-targetCompatibility = JavaVersion.VERSION_21
-
-archivesBaseName = project.archivesBaseName
+base {
+    archivesName = project.archivesBaseName
+}
 version = project.modVersion
 group = project.mavenGroup
 
 repositories {
     maven {
-        url "https://maven.terraformersmc.com/releases"
+        url = "https://maven.terraformersmc.com/releases"
+    }
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "detailab-gametest"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
     }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraftVersion}"
-    mappings "net.fabricmc:yarn:${project.yarnMappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loaderVersion}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabricVersion}"
+    implementation "net.fabricmc:fabric-loader:${project.loaderVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabricVersion}"
 
-    modImplementation "com.terraformersmc:modmenu:$project.modMenuVersion"
+    implementation "com.terraformersmc:modmenu:$project.modMenuVersion"
 }
 
 processResources {
     inputs.property "version", project.version
 
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand "version": inputs.properties.version
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
-    it.options.release = 21
+    it.options.release = 25
 }
 
 java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {
+    def archivesName = project.archivesBaseName
     from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}"}
+        rename { "${it}_${archivesName}"}
     }
 }
 
@@ -52,8 +63,8 @@ publishing {
     publications {
         mavenJava(MavenPublication) {
             // add all the jars that should be included when publishing to maven
-            artifact(remapJar) {
-                builtBy remapJar
+            artifact(jar) {
+                builtBy jar
             }
         }
     }
